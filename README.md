@@ -83,5 +83,3 @@ An LLM could replace the parser later without changing anything else.
 - Not built yet: WebSocket live updates, natural-language search and AI assistant.
 - Deliberately not built: microservices, Kafka, Elasticsearch, trained ML.
 
-## Live demo
-https://REAL-URL-HERE (free tier, first load may be slow)
