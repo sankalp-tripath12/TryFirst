@@ -105,6 +105,9 @@ With the backend server and Postgres running:
 # Backend build
 cd backend && npm run build
 
+# Concurrency and idempotency tests
+cd backend && npm test
+
 # Concurrency race test (60 parallel curl requests for 1 unit -> expects 1 success)
 cd backend && npm run test:race
 
