@@ -5,10 +5,14 @@ import { Reservation } from './entities/reservation.entity';
 import { InventoryEvent } from '../inventory/entities/inventory-event.entity';
 import { Product } from '../products/entities/product.entity';
 import { Shop } from '../shops/entities/shop.entity';
+import { StockGateway } from '../websockets/reservation.gateway';
 
 @Injectable()
 export class ReservationsService {
-  constructor(private dataSource: DataSource) {}
+  constructor(
+    private dataSource: DataSource,
+    private stockGateway: StockGateway,
+  ) {}
 
   private findByKey(customerId: string, key: string) {
     return this.dataSource
@@ -23,8 +27,10 @@ export class ReservationsService {
       if (existing) return existing;
     }
 
+    let newStock: number | null = null;
+
     try {
-      return await this.dataSource.transaction(async (manager) => {
+      const reservation = await this.dataSource.transaction(async (manager) => {
         const variant = await manager.findOne(ProductVariant, {
           where: { id: variantId },
           lock: { mode: 'pessimistic_write' },
@@ -38,15 +44,16 @@ export class ReservationsService {
 
         const previousStock = variant.stock;
         variant.stock = previousStock - 1;
+        newStock = variant.stock;
         await manager.save(variant);
 
-        const reservation = manager.create(Reservation, {
+        const res = manager.create(Reservation, {
           variantId,
           customerId,
           idempotencyKey: key ?? null,
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         });
-        await manager.save(reservation);
+        await manager.save(res);
 
         await manager.save(
           manager.create(InventoryEvent, {
@@ -55,12 +62,19 @@ export class ReservationsService {
             quantityChange: -1,
             previousStock,
             newStock: variant.stock,
-            reservationId: reservation.id,
+            reservationId: res.id,
           }),
         );
 
-        return reservation;
+        return res;
       });
+
+      // Emit stock event AFTER transaction commits successfully
+      if (newStock !== null) {
+        this.stockGateway.emitStockUpdate(variantId, newStock);
+      }
+
+      return reservation;
     } catch (err: any) {
       // Two identical requests at the same instant: the unique rule rejected
       // the second one and rolled back its stock change. Return the first.
@@ -98,7 +112,10 @@ export class ReservationsService {
   }
 
   async cancel(id: string, customerId: string) {
-    return this.dataSource.transaction(async (manager) => {
+    let variantId: string | null = null;
+    let newStock: number | null = null;
+
+    const result = await this.dataSource.transaction(async (manager) => {
       const reservation = await manager.findOne(Reservation, {
         where: { id },
         lock: { mode: 'pessimistic_write' },
@@ -118,6 +135,8 @@ export class ReservationsService {
       if (variant) {
         const previousStock = variant.stock;
         variant.stock = previousStock + 1;
+        newStock = variant.stock;
+        variantId = variant.id;
         await manager.save(variant);
         await manager.save(
           manager.create(InventoryEvent, {
@@ -134,6 +153,13 @@ export class ReservationsService {
       reservation.status = 'cancelled';
       return manager.save(reservation);
     });
+
+    // Emit stock event AFTER transaction commits successfully
+    if (variantId !== null && newStock !== null) {
+      this.stockGateway.emitStockUpdate(variantId, newStock);
+    }
+
+    return result;
   }
 
   async purchase(id: string, shopkeeperId: string) {

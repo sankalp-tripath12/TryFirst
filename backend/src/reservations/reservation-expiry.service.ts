@@ -4,12 +4,16 @@ import { DataSource } from 'typeorm';
 import { Reservation } from './entities/reservation.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { InventoryEvent } from '../inventory/entities/inventory-event.entity';
+import { StockGateway } from '../websockets/reservation.gateway';
 
 @Injectable()
 export class ReservationExpiryService {
   private logger = new Logger('ReservationExpiry');
 
-  constructor(private dataSource: DataSource) {}
+  constructor(
+    private dataSource: DataSource,
+    private stockGateway: StockGateway,
+  ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
   async releaseExpired() {
@@ -18,7 +22,10 @@ export class ReservationExpiryService {
   }
 
   async expireOldReservations(): Promise<number> {
-    return this.dataSource.transaction(async (manager) => {
+    // Collect stock updates to emit after the transaction commits
+    const stockUpdates: Array<{ variantId: string; stock: number }> = [];
+
+    await this.dataSource.transaction(async (manager) => {
       // Lock the expired rows; skip any another run is already handling
       const expired = await manager
         .createQueryBuilder(Reservation, 'r')
@@ -48,6 +55,8 @@ export class ReservationExpiryService {
               reservationId: reservation.id,
             }),
           );
+
+          stockUpdates.push({ variantId: variant.id, stock: variant.stock });
         }
         reservation.status = 'expired';
         await manager.save(reservation);
@@ -55,5 +64,12 @@ export class ReservationExpiryService {
 
       return expired.length;
     });
+
+    // Emit stock events AFTER the transaction commits
+    for (const update of stockUpdates) {
+      this.stockGateway.emitStockUpdate(update.variantId, update.stock);
+    }
+
+    return stockUpdates.length;
   }
 }

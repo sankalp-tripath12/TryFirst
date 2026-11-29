@@ -12,6 +12,7 @@ import { ShoppingPlannerModule } from './shopping-planner/shopping-planner.modul
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { ReservationsModule } from './reservations/reservations.module';
+import { WebsocketsModule } from './websockets/websockets.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { ReservationsModule } from './reservations/reservations.module';
     ShopsModule,
     ProductsModule,
     ReservationsModule,
+    WebsocketsModule,
     AssistantModule,
     RecommendationsModule,
     ShoppingPlannerModule,
