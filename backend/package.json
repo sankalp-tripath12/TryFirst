@@ -6,6 +6,10 @@
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
+    "typeorm": "npx typeorm-ts-node-commonjs",
+    "migration:run": "npm run typeorm migration:run -- -d src/database/data-source.ts",
+    "migration:generate": "npm run typeorm migration:generate -- -d src/database/data-source.ts",
+    "migration:revert": "npm run typeorm migration:revert -- -d src/database/data-source.ts",
     "test": "node --test test/concurrency.test.mjs",
     "seed": "node test/seed.mjs",
     "test:race": "node --test test/race.test.mjs"

@@ -27,8 +27,12 @@ import { ReservationsModule } from './reservations/reservations.module';
         password: config.get('POSTGRES_PASSWORD'),
         database: config.get('POSTGRES_DB'),
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
+        migrations: [__dirname + '/migrations/*{.ts,.js}'],
         ssl: config.get('POSTGRES_SSL') === 'true' ? { rejectUnauthorized: false } : false,
-        synchronize: true,
+        // synchronize is intentionally false in production.
+        // Set DB_SYNC=true in .env for local development only.
+        synchronize: config.get('DB_SYNC') === 'true',
+        migrationsRun: config.get('DB_SYNC') !== 'true',
       }),
     }),
     RedisModule,
