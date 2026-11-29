@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
+import { getSocket } from '../services/socket';
 
 type Item = {
   variantId: string;
@@ -79,6 +80,29 @@ export default function ProductsPage() {
     load();
   }, []);
 
+  // Listen for real-time stock updates from the backend WebSocket gateway.
+  // Updates only the affected variant in-place; never reloads the full list.
+  useEffect(() => {
+    const socket = getSocket();
+
+    function onStock(payload: { variantId: string; stock: number }) {
+      setItems((prev) =>
+        prev.map((item) =>
+          item.variantId === payload.variantId
+            ? { ...item, stock: payload.stock }
+            : item,
+        ),
+      );
+    }
+
+    socket.on('stock', onStock);
+
+    // Clean up the listener when this component unmounts
+    return () => {
+      socket.off('stock', onStock);
+    };
+  }, []);
+
   async function reserve(variantId: string) {
     if (busy) return;
     setBusy(true);
@@ -86,7 +110,7 @@ export default function ProductsPage() {
     try {
       await api('/reservations', { method: 'POST', body: { variantId } });
       setMessage('Reserved! You have 30 minutes to visit the shop.');
-      load();
+      // Stock count will update automatically via WebSocket event
     } catch (err) {
       setMessage((err as Error).message);
     }
