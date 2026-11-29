@@ -1,5 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 
 const BASE = 'http://localhost:4000';
 let token;
@@ -33,6 +34,8 @@ async function makeVariant(stock) {
 before(async () => {
   const email = `test-${Date.now()}@test.com`;
   await post('/auth/signup', { email, password: 'password123' });
+  const sql = `UPDATE users SET role = 'shopkeeper' WHERE email = '${email}';`;
+  spawnSync('docker', ['exec', 'tryfirst-postgres', 'psql', '-U', 'tryfirst', '-d', 'tryfirst', '-c', sql]);
   const login = await post('/auth/login', { email, password: 'password123' });
   token = login.data.token;
 
