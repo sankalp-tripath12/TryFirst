@@ -12,7 +12,8 @@
     "migration:revert": "npm run typeorm migration:revert -- -d src/database/data-source.ts",
     "test": "node --test test/concurrency.test.mjs",
     "seed": "node test/seed.mjs",
-    "test:race": "node --test test/race.test.mjs"
+    "test:race": "node --test test/race.test.mjs",
+    "test:ws": "node --test test/websocket.test.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.1.1",
@@ -42,6 +43,7 @@
     "@types/bcrypt": "^6.0.0",
     "@types/node": "^26.6.3",
     "@types/passport-jwt": "^4.0.1",
+    "socket.io-client": "^4.8.4",
     "typescript": "^6.0.3"
   }
 }
